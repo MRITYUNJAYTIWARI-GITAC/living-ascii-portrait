@@ -6,17 +6,17 @@
  *    click both eyes and your chin, then paste the three lines it gives you here.
  */
 window.PORTRAIT_CONFIG = {
-  image: 'me.jpg',
+  image: 'me.webp',
 
   // Face landmarks as fractions of the photo's width (x) and height (y), 0 to 1.
   // Get exact values from setup mode (?setup).
-  leftEye:  { x: 0.4200, y: 0.4000 },
-  rightEye: { x: 0.5800, y: 0.4000 },
-  chin:     { x: 0.5000, y: 0.6200 },
+  leftEye:  { x: 0.4983, y: 0.4150 },
+  rightEye: { x: 0.6417, y: 0.4817 },
+  chin:     { x: 0.4750, y: 0.6958 },
 
-  caption: 'Mrityunjay Tiwari',   // name shown under the portrait ('' to hide)
+  caption: 'Shreya',               // name shown under the portrait ('' to hide)
   theme: 'silver',                // silver | matrix | amber | ice | rose | gold
-  hair: 'short',                  // 'short' or 'long' (long hair flows more)
+  hair: 'long',                   // 'short' or 'long' (long hair flows more)
 
   columns: 140,                   // detail level: more columns = finer portrait
   zoom: true,                     // cinematic zoom into the face after the reveal

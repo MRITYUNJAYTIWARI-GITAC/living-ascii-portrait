@@ -30,7 +30,7 @@ hair sways, the body breathes, and the characters ripple away from your pointer.
 | `style.css` | Full-screen layout and UI |
 | `config.js` | **Your settings:** photo, face points, caption, theme |
 | `portrait.js` | Engine: image analysis, rendering, animation, interaction |
-| `me.jpg` | Your photo |
+| `me.webp` | The portrait photo (background removed) |
 
 ## Use your own photo
 

@@ -408,13 +408,16 @@
     // skin tone around each eye (for eyelids)
     const skin = [0, 0];
     for (let k = 0; k < 2; k++) {
-      const cxk = k ? ed / 2 : -ed / 2; let s = 0, m = 0;
+      // sample the lid just above the eye and the cheek just below it (skipping brows and lashes)
+      const cxk = k ? ed / 2 : -ed / 2, vals = [];
       for (let i = 0; i < n; i++) {
         const lx = A.lxn[i] * ed, ly = A.lyn[i] * ed;
-        if (ly > -2.4 * eSH && ly < -1.25 * eSH && Math.abs(lx - cxk) < 0.8 * eSW) { s += A.lum[i]; m++; }
+        if (Math.abs(lx - cxk) > 0.85 * eSW) continue;
+        if ((ly > -1.7 * eSH && ly < -1.0 * eSH) || (ly > 1.3 * eSH && ly < 2.6 * eSH)) vals.push(A.lum[i]);
       }
-      if (!m) for (let i = 0; i < n; i++) if (A.reg[i] === 2) { s += A.lum[i]; m++; }
-      skin[k] = m ? s / m : 0.5;
+      if (vals.length < 3) for (let i = 0; i < n; i++) if (A.reg[i] === 2) vals.push(A.lum[i]);
+      vals.sort((p, q) => p - q);
+      skin[k] = vals.length ? vals[Math.floor(vals.length * 0.65)] : 0.5;
     }
 
     // stray hair strands on the silhouette edge
