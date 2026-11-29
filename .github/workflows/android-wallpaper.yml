@@ -1,0 +1,49 @@
+name: Build Android live wallpaper
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'android-wallpaper/**'
+      - '.github/workflows/android-wallpaper.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.10.2'
+
+      - name: Build APK
+        run: gradle -p android-wallpaper assembleDebug --no-daemon --stacktrace
+
+      - name: Name the APK
+        run: cp android-wallpaper/app/build/outputs/apk/debug/app-debug.apk shreya-ascii-live-wallpaper.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: shreya-ascii-live-wallpaper
+          path: shreya-ascii-live-wallpaper.apk
+
+      - name: Publish to the "wallpaper-latest" release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: wallpaper-latest
+          name: ASCII Portrait live wallpaper (Android)
+          body: |
+            Install **shreya-ascii-live-wallpaper.apk** on your Android phone (Android 8+), open the
+            "ASCII Portrait" app and tap **Set wallpaper**. Tap or swipe on the home screen for ripples.
+          files: shreya-ascii-live-wallpaper.apk
+          make_latest: true

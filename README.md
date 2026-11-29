@@ -98,6 +98,19 @@ URL options: `?setup`, `?theme=matrix`, `?cols=180`, `?nozoom`
 Keys: **R** replays, **Z** toggles zoom, **S** saves a PNG, **V** records a video.
 In setup mode, **P** toggles the photo underlay.
 
+## Phone wallpaper
+
+- **Video (works on the lock screen):** open the site with
+  `?loop=12&cols=180&caption=&focusy=0.56&zoomto=1.3&autoripple` and record it, or use the ready-made MP4.
+  Every motion repeats exactly every 12 seconds, so the video loops seamlessly.
+- **Live wallpaper with touch ripples (home screen):** the `android-wallpaper/` folder is a small
+  Android app that runs the same animation natively. GitHub Actions builds it on every push and
+  publishes the APK under **Releases → wallpaper-latest**. Install it, open **ASCII Portrait** and tap
+  **Set wallpaper**.
+
+Extra URL options: `?loop=12` (seamless loop), `?autoripple` (scheduled ripples), `?zoomto=1.3`,
+`?focusy=0.56` (vertical position of the face), `?caption=` (empty hides the caption).
+
 ## Credits
 
 Inspired by [Living-ASCII-Portrait](https://github.com/mishratanya2311/Living-ASCII-Portrait)

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">ASCII Portrait</string>
+    <string name="wallpaper_name">Shreya · ASCII Portrait</string>
+    <string name="wallpaper_desc">A living ASCII portrait. Tap or swipe on the home screen for ripples.</string>
+    <string name="no_picker">Open Settings → Wallpaper → Live wallpapers and pick “Shreya · ASCII Portrait”.</string>
+</resources>

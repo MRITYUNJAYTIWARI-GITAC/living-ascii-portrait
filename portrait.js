@@ -29,6 +29,9 @@
     glow: 0.45,
     caption: '',
     hint: 'move your cursor · click for ripples',
+    focusY: 0.5,
+    zoomTo: 0,
+    loop: 0,
   };
 
   const params = new URLSearchParams(location.search);
@@ -36,6 +39,15 @@
   if (params.get('theme')) CFG.theme = params.get('theme');
   if (params.get('cols')) CFG.columns = +params.get('cols') || CFG.columns;
   if (params.has('nozoom')) CFG.zoom = false;
+  if (params.has('caption')) CFG.caption = params.get('caption');
+  const AUTO_RIPPLE = params.has('autoripple') || !!CFG.autoRipple;
+  if (params.get('zoomto')) CFG.zoomTo = +params.get('zoomto') || 0;
+  if (params.get('focusy')) CFG.focusY = Math.min(0.8, Math.max(0.2, +params.get('focusy') || 0.5));
+  // loop mode: every motion repeats exactly every LOOP seconds (for seamless video wallpapers)
+  const LOOP = Math.max(0, +(params.get('loop') || CFG.loop || 0));
+  const W0 = LOOP > 0 ? (2 * Math.PI) / LOOP : 0;
+  const qf = w => (W0 ? Math.max(1, Math.round(w / W0)) * W0 : w);
+  const F = { drS: qf(0.21), drX: qf(0.17), drY: qf(0.23), breath: qf(1.15), sway: qf(0.575), gust1: qf(0.37), gust2: qf(0.83), hair1: qf(1.9), hair2: qf(1.15), hairP: qf(1.4), shimmer: qf(2.3), wig: qf(1.3) };
   const SETUP_PARAM = params.has('setup');
   const REDUCED = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -453,7 +465,7 @@
       geo: { ex, ey, ed, ca, sa, dChin, faceA, faceB, faceCy, eSW, eSH, fcx, fcy, toWorld },
       focusX, focusY, eyeCX, eyeCY,
       faceSpanH: botLy - topLy, faceSpanW: 3.3 * ed,
-      sampleTex,
+      sampleTex, eyeTex, floor,
       dx: new Float32Array(n), dy: new Float32Array(n), vx: new Float32Array(n), vy: new Float32Array(n),
       marks: { leftEye: sorted[0], rightEye: sorted[1], chin: marks.chin },
     };
@@ -493,7 +505,7 @@
     s0 = Math.min((vw * margin) / P.W, (vh * margin) / P.H);
     const faceFit = Math.min((vh * 0.9) / P.faceSpanH, (vw * 0.9) / P.faceSpanW);
     const charCap = 15 / CH;   // keep characters at most ~15px tall so it still reads as ASCII
-    s1 = Math.max(s0 * 1.2, Math.min(faceFit, charCap, s0 * 2.3));
+    s1 = CFG.zoomTo > 0 ? s0 * CFG.zoomTo : Math.max(s0 * 1.2, Math.min(faceFit, charCap, s0 * 2.3));
     atlasLo = buildAtlas(CW * s0, CH * s0);
     atlasHi = buildAtlas(CW * s1 * 1.02, CH * s1 * 1.02);
   }
@@ -530,10 +542,10 @@
     // camera
     const z = still ? 0 : currentZoom(t);
     const drift = still ? 0 : smoothstep(9.5, 12.5, t);
-    const s = lerp(s0, s1, z) * (1 + 0.022 * Math.sin(t * 0.21) * drift);
+    const s = lerp(s0, s1, z) * (1 + 0.022 * Math.sin(t * F.drS) * drift);
     const fx = lerp(W / 2, P.focusX, z), fy = lerp(H / 2, P.focusY, z);
-    const tx = vw / 2 - fx * s + 4.5 * Math.sin(t * 0.17) * drift;
-    const ty = vh / 2 - fy * s + 3.0 * Math.sin(t * 0.23 + 1.1) * drift;
+    const tx = vw / 2 - fx * s + 4.5 * Math.sin(t * F.drX) * drift;
+    const ty = lerp(vh / 2, vh * CFG.focusY, z) - fy * s + 3.0 * Math.sin(t * F.drY + 1.1) * drift;
     cam.s = s; cam.tx = tx; cam.ty = ty;
 
     // pointer
@@ -545,7 +557,16 @@
     const PR = 0.13 * REF, PR2 = PR * PR, FORCE = 28 * 0.03 * REF;
 
     // eyes
-    if (!still && t > 1) {
+    if (!still && LOOP && t > 1) {
+      // deterministic blinks and glances that repeat every LOOP seconds
+      const lt = ((t % LOOP) + LOOP) % LOOP, blinkAt = [0.17, 0.52, 0.575, 0.84];
+      const curve = bt => (bt < 0 ? 0 : bt < 0.085 ? smoother(bt / 0.085) : bt < 0.135 ? 1 : bt < 0.295 ? 1 - smoother((bt - 0.135) / 0.16) : 0);
+      eyes.lid = Math.max(...blinkAt.map(f => curve(lt - f * LOOP)));
+      const keys = [[0, 0, 0], [0.24, 0.2, 0.03], [0.4, 0.2, 0.03], [0.44, -0.16, -0.05], [0.68, 0, 0], [0.74, 0.08, 0.1], [0.9, 0, 0]];
+      let k = 0; while (k < keys.length - 1 && lt >= keys[k + 1][0] * LOOP) k++;
+      const prev = keys[(k + keys.length - 1) % keys.length], cur = keys[k], e = smoother((lt - cur[0] * LOOP) / 0.14);
+      eyes.gx = k === 0 ? 0 : lerp(prev[1], cur[1], e); eyes.gy = k === 0 ? 0 : lerp(prev[2], cur[2], e);
+    } else if (!still && t > 1) {
       if (pointer.active > 0.3) {
         const esx = P.eyeCX * s + tx, esy = P.eyeCY * s + ty;
         eyes.tx = (2 / Math.PI) * Math.atan((pointer.x - esx) / (vw * 0.22)) * 0.38;
@@ -582,14 +603,28 @@
       if (age > r.life || age < 0) { ripples.splice(j, 1); continue; }
       r.front = r.speed * age; r.fade = Math.pow(1 - age / r.life, 2);
     }
-    const nr = still ? 0 : ripples.length;
+    // scheduled ripples for video wallpapers (they finish before the loop restarts, so the loop stays seamless)
+    let RP = ripples;
+    if (!still && LOOP && AUTO_RIPPLE && t > 1) {
+      const lt = ((t % LOOP) + LOOP) % LOOP, autos = [];
+      const plan = [[0.07, -1.3, 2.3, 1], [0.30, 0.9, 0.7, 1], [0.42, -2.0, 1.6, 0], [0.43, -1.0, 1.6, 0], [0.44, 0.0, 1.6, 0], [0.45, 1.0, 1.6, 0], [0.46, 2.0, 1.6, 0], [0.62, -1.7, -0.5, 1], [0.80, 1.5, 2.9, 1]];
+      for (const [f, lx, ly, big] of plan) {
+        const age = lt - f * LOOP, life = big ? 1.6 : 1.0;
+        if (age < 0 || age >= life) continue;
+        const [wx, wy] = G.toWorld(lx * G.ed, ly * G.ed), r = makeRipple(wx, wy, t - age, !!big);
+        r.amp *= 1.7; r.boost *= 1.5; r.width *= 1.3;   // a bit stronger than touch ripples so they read on a phone
+        r.front = r.speed * age; r.fade = Math.pow(1 - age / r.life, 2); autos.push(r);
+      }
+      if (autos.length) RP = ripples.concat(autos);
+    }
+    const nr = still ? 0 : RP.length;
 
     // procedural motion
-    const B = t * 1.15, bAmt = still ? 0 : smoothstep(3.8, 6.2, t), sB = Math.sin(B);
+    const B = t * F.breath, bAmt = still ? 0 : smoothstep(3.8, 6.2, t), sB = Math.sin(B);
     const breathFace = -sB * 0.0028 * H * bAmt, breathBody = -sB * 0.0045 * H * bAmt;
-    const swayFace = Math.sin(B * 0.5 + 0.4) * 0.0018 * W * bAmt, expand = sB * 0.006 * bAmt;
+    const swayFace = Math.sin(t * F.sway + 0.4) * 0.0018 * W * bAmt, expand = sB * 0.006 * bAmt;
     const hairAmt = still ? 0 : smoothstep(0.6, 5.4, t);
-    const gust = 0.75 + 0.25 * Math.sin(t * 0.37) + 0.15 * Math.sin(t * 0.83 + 1.3);
+    const gust = 0.75 + 0.25 * Math.sin(t * F.gust1) + 0.15 * Math.sin(t * F.gust2 + 1.3);
     const hairAmp = 0.010 * REF * (CFG.hair === 'long' ? 1 : 0.5) * hairAmt * gust;
     const K = 28, DAMP = 7.8;
 
@@ -624,9 +659,9 @@
 
       if (reg === 1 && hairAmp > 0) {
         const xn = A.lxn[i], yn = A.lyn[i], zn = A.zone[i];
-        const wave = 0.62 * Math.sin(yn * 3.2 - t * 1.9 + zn) + 0.38 * Math.sin(yn * 1.4 + xn * 1.1 - t * 1.15 + zn * 0.6);
+        const wave = 0.62 * Math.sin(yn * 3.2 - t * F.hair1 + zn) + 0.38 * Math.sin(yn * 1.4 + xn * 1.1 - t * F.hair2 + zn * 0.6);
         const a = A.hw[i] * hairAmp;
-        const along = a * wave, perp = a * 0.22 * Math.sin(xn * 2.3 - t * 1.4 + zn);
+        const along = a * wave, perp = a * 0.22 * Math.sin(xn * 2.3 - t * F.hairP + zn);
         ox += along * G.ca - perp * G.sa; oy += along * G.sa + perp * G.ca;
         bl += 0.12 * A.hw[i] * Math.max(0, wave) * hairAmt;
         if (wave > 0.55 && hairAmt > 0.5) gs = 1;
@@ -639,11 +674,11 @@
         const ev = A.ev[i];
         if (ev < up || ev > lo) L = P.skin[reg - 3] * (0.93 + 0.07 * A.ph[i]);
         else if (lid > 0.06 && ev < up + 0.3) L *= 0.45;
-        if (!still) bl += 0.04 * Math.sin(t * 2.3 + A.ph[i] * 6);
+        if (!still) bl += 0.04 * Math.sin(t * F.shimmer + A.ph[i] * 6);
       }
 
       for (let j = 0; j < nr; j++) {
-        const r = ripples[j], ddx = hx - r.x, ddy = hy - r.y, d = Math.sqrt(ddx * ddx + ddy * ddy) + 1e-3;
+        const r = RP[j], ddx = hx - r.x, ddy = hy - r.y, d = Math.sqrt(ddx * ddx + ddy * ddy) + 1e-3;
         const q = (d - r.front) / r.width;
         if (q > 3 || q < -3) continue;
         const band = Math.exp(-q * q) * r.fade;
@@ -685,8 +720,9 @@
     if (!still && t > 5) {
       const fade = smoothstep(5, 7, t);
       for (const st of P.stray) {
-        const i = st.i, f = ((t + st.ph) % st.per) / st.per, e = Math.sin(Math.PI * f), amp = st.amp * e * e;
-        const wig = Math.sin(t * 1.3 + st.ph) * amp * 0.3;
+        const per = LOOP ? LOOP / Math.max(1, Math.round(LOOP / st.per)) : st.per;
+        const i = st.i, f = ((t + st.ph) % per) / per, e = Math.sin(Math.PI * f), amp = st.amp * e * e;
+        const wig = Math.sin(t * F.wig + st.ph) * amp * 0.3;
         const x = (A.hx[i] + st.nx * amp - st.ny * wig + dxA[i]) * s + tx, y = (A.hy[i] + st.ny * amp + st.nx * wig + dyA[i] + breathFace) * s + ty;
         const Lf = (0.3 + 0.5 * A.lum[i]) * e * fade;
         if (Lf < 0.06) continue;
@@ -780,14 +816,17 @@
   }
 
   // ───────────────────────────── interaction ─────────────────────────────
-  function spawnRipple(x, y, big) {
-    if (!P) return;
+  function makeRipple(wx, wy, t, big) {
     const REF = P.REF;
-    ripples.push({
-      x: (x - cam.tx) / cam.s, y: (y - cam.ty) / cam.s, t: T,
+    return {
+      x: wx, y: wy, t,
       speed: (big ? 0.6 : 0.45) * REF, width: (big ? 0.045 : 0.03) * REF, amp: (big ? 0.02 : 0.008) * REF,
       boost: big ? 0.4 : 0.18, life: big ? 1.6 : 1.0, front: 0, fade: 1,
-    });
+    };
+  }
+  function spawnRipple(x, y, big) {
+    if (!P) return;
+    ripples.push(makeRipple((x - cam.tx) / cam.s, (y - cam.ty) / cam.s, T, big));
     if (ripples.length > 8) ripples.shift();
   }
 
@@ -941,6 +980,6 @@
   }
 
   // exposed for debugging / automated captures
-  window.asciiPortrait = { replay, snapshot, recordClip, debug, get state() { return { P, cam, T }; } };
+  window.asciiPortrait = { replay, snapshot, recordClip, debug, get state() { return { P, cam, T }; }, glyphs: () => ({ GLYPHS: GLYPHS.join(''), LUT: Array.from(LUT) }) };
   init();
 })();
